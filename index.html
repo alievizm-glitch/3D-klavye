@@ -23,21 +23,35 @@
       flex: 1;
       width: 100%;
       overflow: hidden;
+      background: #000;
     }
-    video { display: none; }
+    /* Video artık doğrudan görünür arka plan (Siyah ekran sorununu çözer) */
+    video {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      z-index: 1;
+    }
+    video.mirror {
+      transform: scaleX(-1);
+    }
+    /* Canvas sadece parmak noktalarını şeffaf çizer */
     canvas {
       position: absolute;
       top: 0; left: 0;
       width: 100%; height: 100%;
       object-fit: cover;
+      z-index: 2;
+      pointer-events: none;
     }
 
     /* Üst Panel: Mesaj & Gemini Sohbet Alanı */
     .output-box {
       position: absolute;
       top: 10px; left: 10px; right: 10px;
-      background: rgba(12, 12, 22, 0.88);
-      backdrop-filter: blur(14px);
+      background: rgba(12, 12, 22, 0.85);
+      backdrop-filter: blur(12px);
       border: 1px solid rgba(0, 255, 204, 0.3);
       border-radius: 16px;
       padding: 10px 12px;
@@ -45,7 +59,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 46vh;
+      max-height: 44vh;
     }
     .output-header {
       display: flex;
@@ -70,10 +84,9 @@
     .btn-mini.gemini { background: linear-gradient(135deg, #4285f4, #9b72cb); border: none; font-weight: 700; }
     .btn-mini.danger { color: #ff6666; border-color: rgba(255, 102, 102, 0.3); }
 
-    /* Sohbet Geçmişi */
     #chatHistory {
       overflow-y: auto;
-      max-height: 22vh;
+      max-height: 20vh;
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -100,7 +113,6 @@
       color: #f0e8ff;
     }
 
-    /* Aktif Yazılan Metin */
     .input-preview {
       border-top: 1px solid rgba(255, 255, 255, 0.12);
       padding-top: 6px;
@@ -156,7 +168,7 @@
     .key.space { flex: 3.2; font-size: 13px; }
     .key.send {
       flex: 2;
-      background: linear-gradient(135deg, rgba(66,133,244,0.65), rgba(155,114,203,0.65));
+      background: linear-gradient(135deg, rgba(66,133,244,0.75), rgba(155,114,203,0.75));
       border-color: #9b72cb;
       font-size: 12px;
     }
@@ -171,7 +183,6 @@
       background: #00ffcc;
     }
 
-    /* Yumuşatılmış Parmak İmleci */
     #cursor {
       position: absolute;
       width: 26px; height: 26px;
@@ -191,7 +202,6 @@
       box-shadow: 0 0 16px #ff0077;
     }
 
-    /* Başlatma & API Key Ekranı */
     #overlay {
       position: fixed;
       inset: 0;
@@ -234,15 +244,15 @@
   <div id="overlay">
     <h2>Gemini Kamera Klavye</h2>
     <p class="hint">
-      Parmağınla yazdığın her şeyi doğrudan <b>Gemini</b>'ye göndermek için API anahtarını gir (cihazında saklanır, sadece 1 kez girmen yeterli).
+      Devam etmek için geçerli bir <b>Gemini API Key</b> girin (<b>AIza</b> ile başlar, sadece cihazınızda saklanır).
     </p>
     <input type="password" id="apiKeyInput" class="api-input" placeholder="Gemini API Key (AIza...)" />
     <button id="startBtn">Kaydet ve Kamerayı Başlat</button>
-    <p class="hint" id="loadingMsg" style="display:none; color:#00ffcc;">Model yükleniyor...</p>
+    <p class="hint" id="loadingMsg" style="display:none; color:#00ffcc;">Kamera ve model yükleniyor...</p>
   </div>
 
   <div class="camera-container">
-    <video id="inputVideo" playsinline></video>
+    <video id="inputVideo" autoplay muted playsinline></video>
     <canvas id="outputCanvas"></canvas>
     <div id="cursor"></div>
 
@@ -340,8 +350,8 @@
     async function sendToGemini() {
       const prompt = text.trim();
       if (!prompt || isSending) return;
-      if (!geminiApiKey) {
-        addMessage('API Key girilmemiş. Üstteki API butonuna bas.', 'ai');
+      if (!geminiApiKey || !geminiApiKey.startsWith('AIza')) {
+        addMessage('Geçerli bir API Key girilmemiş. Üstteki API butonuna bas.', 'ai');
         return;
       }
 
@@ -367,8 +377,7 @@
         if (data.error) {
           loadingMsg.textContent = 'Hata: ' + data.error.message;
         } else {
-          const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Cevap alınamadı.';
-          loadingMsg.textContent = reply;
+          loadingMsg.textContent = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Cevap alınamadı.';
         }
       } catch (err) {
         loadingMsg.textContent = 'Bağlantı hatası. İnternetini kontrol et.';
@@ -379,10 +388,16 @@
     }
 
     function resetApiKey() {
-      const newKey = prompt('Yeni Gemini API Key girin:', geminiApiKey);
+      const newKey = prompt('Yeni Gemini API Key girin (AIza...):', geminiApiKey);
       if (newKey !== null) {
-        geminiApiKey = newKey.trim();
+        const trimmed = newKey.trim();
+        if (!trimmed || !trimmed.startsWith('AIza')) {
+          alert('Geçersiz API Key! "AIza" ile başlamalıdır.');
+          return;
+        }
+        geminiApiKey = trimmed;
         localStorage.setItem('gemini_api_key', geminiApiKey);
+        alert('API Key güncellendi.');
       }
     }
 
@@ -430,27 +445,20 @@
         canvasEl.height = canvasEl.clientHeight;
       }
 
-      ctx.save();
       ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
-      if (facingMode === 'user') {
-        ctx.translate(canvasEl.width, 0);
-        ctx.scale(-1, 1);
-      }
-      ctx.drawImage(results.image, 0, 0, canvasEl.width, canvasEl.height);
 
       if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
         statusDot.classList.add('active');
         const landmarks = results.multiHandLandmarks[0];
 
         landmarks.forEach((lm, idx) => {
-          const lx = lm.x * canvasEl.width;
+          const lx = (facingMode === 'user' ? (1 - lm.x) : lm.x) * canvasEl.width;
           const ly = lm.y * canvasEl.height;
           ctx.beginPath();
           ctx.arc(lx, ly, idx === 8 ? 8 : 3, 0, 2 * Math.PI);
-          ctx.fillStyle = idx === 8 ? '#00ffcc' : 'rgba(255,255,255,0.45)';
+          ctx.fillStyle = idx === 8 ? '#00ffcc' : 'rgba(255,255,255,0.6)';
           ctx.fill();
         });
-        ctx.restore();
 
         const indexTip = landmarks[8];
         const thumbTip = landmarks[4];
@@ -519,7 +527,6 @@
         }
         isPinching = nowPinch;
       } else {
-        ctx.restore();
         statusDot.classList.remove('active');
         statusText.textContent = 'El bekleniyor';
         cursorEl.style.display = 'none';
@@ -533,6 +540,7 @@
 
     async function startCamera() {
       if (cameraInstance) await cameraInstance.stop();
+      videoEl.classList.toggle('mirror', facingMode === 'user');
       cameraInstance = new Camera(videoEl, {
         onFrame: async () => { await handsInstance.send({ image: videoEl }); },
         facingMode: facingMode,
@@ -549,8 +557,24 @@
     }
 
     document.getElementById('startBtn').addEventListener('click', async () => {
-      geminiApiKey = apiKeyInput.value.trim();
-      if (geminiApiKey) localStorage.setItem('gemini_api_key', geminiApiKey);
+      const enteredKey = apiKeyInput.value.trim();
+
+      if (!enteredKey) {
+        alert('Lütfen önce geçerli bir Gemini API Key girin!');
+        apiKeyInput.focus();
+        apiKeyInput.style.borderColor = '#ff4444';
+        return;
+      }
+      if (!enteredKey.startsWith('AIza')) {
+        alert('Geçersiz API Key! Gemini API anahtarı "AIza" ile başlamalıdır.');
+        apiKeyInput.focus();
+        apiKeyInput.style.borderColor = '#ff4444';
+        return;
+      }
+
+      apiKeyInput.style.borderColor = 'rgba(0, 255, 204, 0.4)';
+      geminiApiKey = enteredKey;
+      localStorage.setItem('gemini_api_key', geminiApiKey);
 
       document.getElementById('loadingMsg').style.display = 'block';
       document.getElementById('startBtn').style.display = 'none';
@@ -572,7 +596,9 @@
         await startCamera();
         document.getElementById('overlay').style.display = 'none';
       } catch (err) {
-        alert('Kamera başlatılamadı. HTTPS üzerinden açtığından ve izin verdiğinden emin ol.');
+        document.getElementById('loadingMsg').style.display = 'none';
+        document.getElementById('startBtn').style.display = 'block';
+        alert('Kamera başlatılamadı. HTTPS üzerinden açtığından ve kamera izni verdiğinden emin ol.');
       }
     });
   </script>
