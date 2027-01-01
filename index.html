@@ -25,7 +25,7 @@
       overflow: hidden;
       background: #000;
     }
-    /* Video artık doğrudan görünür arka plan (Siyah ekran sorununu çözer) */
+    /* Video doğrudan görünür arka plan */
     video {
       position: absolute;
       top: 0; left: 0;
@@ -244,9 +244,9 @@
   <div id="overlay">
     <h2>Gemini Kamera Klavye</h2>
     <p class="hint">
-      Devam etmek için geçerli bir <b>Gemini API Key</b> girin (<b>AIza</b> ile başlar, sadece cihazınızda saklanır).
+      Devam etmek için geçerli bir <b>Gemini API Key</b> girin (sadece cihazınızda saklanır).
     </p>
-    <input type="password" id="apiKeyInput" class="api-input" placeholder="Gemini API Key (AIza...)" />
+    <input type="password" id="apiKeyInput" class="api-input" placeholder="Gemini API Key" />
     <button id="startBtn">Kaydet ve Kamerayı Başlat</button>
     <p class="hint" id="loadingMsg" style="display:none; color:#00ffcc;">Kamera ve model yükleniyor...</p>
   </div>
@@ -350,8 +350,8 @@
     async function sendToGemini() {
       const prompt = text.trim();
       if (!prompt || isSending) return;
-      if (!geminiApiKey || !geminiApiKey.startsWith('AIza')) {
-        addMessage('Geçerli bir API Key girilmemiş. Üstteki API butonuna bas.', 'ai');
+      if (!geminiApiKey) {
+        addMessage('API Key girilmemiş. Üstteki API butonuna bas.', 'ai');
         return;
       }
 
@@ -388,11 +388,11 @@
     }
 
     function resetApiKey() {
-      const newKey = prompt('Yeni Gemini API Key girin (AIza...):', geminiApiKey);
+      const newKey = prompt('Yeni Gemini API Key girin:', geminiApiKey);
       if (newKey !== null) {
         const trimmed = newKey.trim();
-        if (!trimmed || !trimmed.startsWith('AIza')) {
-          alert('Geçersiz API Key! "AIza" ile başlamalıdır.');
+        if (!trimmed) {
+          alert('Lütfen geçerli bir API Key girin!');
           return;
         }
         geminiApiKey = trimmed;
@@ -561,12 +561,6 @@
 
       if (!enteredKey) {
         alert('Lütfen önce geçerli bir Gemini API Key girin!');
-        apiKeyInput.focus();
-        apiKeyInput.style.borderColor = '#ff4444';
-        return;
-      }
-      if (!enteredKey.startsWith('AIza')) {
-        alert('Geçersiz API Key! Gemini API anahtarı "AIza" ile başlamalıdır.');
         apiKeyInput.focus();
         apiKeyInput.style.borderColor = '#ff4444';
         return;
