@@ -13,7 +13,7 @@
       color: #fff;
       font-family: system-ui, -apple-system, sans-serif;
       overflow: hidden;
-      height: 100vh;
+      height: 100dvh;
       display: flex;
       flex-direction: column;
     }
@@ -25,7 +25,6 @@
       overflow: hidden;
       background: #000;
     }
-    /* Video doğrudan görünür arka plan */
     video {
       position: absolute;
       top: 0; left: 0;
@@ -36,7 +35,6 @@
     video.mirror {
       transform: scaleX(-1);
     }
-    /* Canvas sadece parmak noktalarını şeffaf çizer */
     canvas {
       position: absolute;
       top: 0; left: 0;
@@ -46,7 +44,7 @@
       pointer-events: none;
     }
 
-    /* Üst Panel: Mesaj & Gemini Sohbet Alanı */
+    /* Üst Panel */
     .output-box {
       position: absolute;
       top: 10px; left: 10px; right: 10px;
@@ -59,7 +57,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 44vh;
+      max-height: 40vh;
     }
     .output-header {
       display: flex;
@@ -86,7 +84,7 @@
 
     #chatHistory {
       overflow-y: auto;
-      max-height: 20vh;
+      max-height: 18vh;
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -122,8 +120,8 @@
       gap: 8px;
     }
     #typedText {
-      font-size: 17px;
-      min-height: 24px;
+      font-size: 16px;
+      min-height: 22px;
       word-wrap: break-word;
       color: #00ffcc;
       font-weight: 600;
@@ -138,19 +136,19 @@
     }
     .status-dot.active { background: #00ffcc; box-shadow: 0 0 8px #00ffcc; }
 
-    /* Sanal Klavye */
+    /* Sanal Klavye (Alt çubukta kesilmemesi için yukarı alındı) */
     .keyboard {
       position: absolute;
-      bottom: 14px; left: 6px; right: 6px;
+      bottom: 24px; left: 6px; right: 6px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
       z-index: 10;
     }
     .row { display: flex; justify-content: center; gap: 4px; }
     .key {
       flex: 1;
-      height: 48px;
+      height: 44px;
       background: rgba(15, 15, 28, 0.72);
       backdrop-filter: blur(8px);
       border: 1px solid rgba(255, 255, 255, 0.2);
@@ -158,14 +156,14 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 600;
       color: #fff;
       position: relative;
       overflow: hidden;
     }
     .key.wide { flex: 1.8; font-size: 13px; }
-    .key.space { flex: 3.2; font-size: 13px; }
+    .key.space { flex: 3.2; font-size: 12px; }
     .key.send {
       flex: 2;
       background: linear-gradient(135deg, rgba(66,133,244,0.75), rgba(155,114,203,0.75));
@@ -363,7 +361,7 @@
 
       try {
         const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(geminiApiKey)}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(geminiApiKey)}`,
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
