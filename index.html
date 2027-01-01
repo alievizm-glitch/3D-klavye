@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Hızlı Kamera Klavye</title>
+  <title>Dengeli Kamera Klavye</title>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
   <style>
@@ -35,12 +35,12 @@
     /* Üst Metin Ekranı */
     .output-box {
       position: absolute;
-      top: 14px; left: 12px; right: 12px;
-      background: rgba(12, 12, 20, 0.8);
+      top: 12px; left: 10px; right: 10px;
+      background: rgba(12, 12, 20, 0.85);
       backdrop-filter: blur(12px);
       border: 1px solid rgba(0, 255, 204, 0.25);
       border-radius: 14px;
-      padding: 12px 14px;
+      padding: 10px 12px;
       z-index: 10;
       display: flex;
       flex-direction: column;
@@ -50,22 +50,25 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 12px;
+      font-size: 11px;
       color: #a0a0b5;
+      flex-wrap: wrap;
+      gap: 6px;
     }
     .header-actions {
       display: flex;
-      gap: 10px;
+      gap: 6px;
     }
     .btn-mini {
       background: rgba(255, 255, 255, 0.1);
       color: #fff;
       border: 1px solid rgba(255, 255, 255, 0.2);
-      padding: 4px 10px;
+      padding: 4px 8px;
       border-radius: 8px;
       font-size: 11px;
       cursor: pointer;
     }
+    .btn-mini.active { background: #00ffcc; color: #0a0a0f; border-color: #00ffcc; font-weight: 700; }
     .btn-mini.danger { color: #ff6666; border-color: rgba(255, 102, 102, 0.3); }
     #typedText {
       font-size: 20px;
@@ -86,7 +89,7 @@
     /* Sanal Klavye */
     .keyboard {
       position: absolute;
-      bottom: 18px; left: 6px; right: 6px;
+      bottom: 16px; left: 6px; right: 6px;
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -99,8 +102,8 @@
     }
     .key {
       flex: 1;
-      height: 48px;
-      background: rgba(15, 15, 28, 0.65);
+      height: 50px;
+      background: rgba(15, 15, 28, 0.72);
       backdrop-filter: blur(8px);
       border: 1px solid rgba(255, 255, 255, 0.2);
       border-radius: 8px;
@@ -112,19 +115,16 @@
       color: #fff;
       position: relative;
       overflow: hidden;
-      transition: transform 0.08s, border-color 0.08s;
     }
     .key.wide { flex: 1.8; font-size: 13px; }
     .key.space { flex: 3.5; font-size: 13px; }
     .key.hovered {
       border-color: #00ffcc;
       background: rgba(0, 255, 204, 0.25);
-      transform: scale(1.05);
     }
     .key.pressed {
       background: #00ffcc;
       color: #0a0a0f;
-      transform: scale(0.95);
     }
     .key::after {
       content: '';
@@ -135,10 +135,10 @@
       background: #00ffcc;
     }
 
-    /* Parmak İmleci */
+    /* Yumuşatılmış Parmak İmleci */
     #cursor {
       position: absolute;
-      width: 24px; height: 24px;
+      width: 26px; height: 26px;
       border-radius: 50%;
       border: 3px solid #00ffcc;
       background: rgba(0, 255, 204, 0.25);
@@ -147,10 +147,9 @@
       pointer-events: none;
       z-index: 20;
       display: none;
-      transition: width 0.08s, height 0.08s, background 0.08s;
     }
     #cursor.pinch {
-      width: 14px; height: 14px;
+      width: 16px; height: 16px;
       background: #ff0077;
       border-color: #fff;
       box-shadow: 0 0 16px #ff0077;
@@ -186,14 +185,13 @@
 <body>
 
   <div id="overlay">
-    <h2>Hızlı Kamera Klavye</h2>
+    <h2>Dengeli Kamera Klavye</h2>
     <p class="hint">
-      <b>Arka Kamera (Environment)</b> aktif.<br><br>
-      • <b>Anında Yazma:</b> İşaret parmağınla başparmağını birbirine dokundur (Pinch).<br>
-      • <b>Otomatik Yazma:</b> Tuşun üzerinde sadece <b>0.35 sn</b> bekle.
+      Titreşimi kesmek için <b>yumuşatma filtresi</b> eklendi.<br><br>
+      Sadece <b>işaret parmağını</b> (yeşil nokta) takip eder. İstersen üstten <b>Kıstırma (Pinch)</b> modunu açıp kapatabilirsin.
     </p>
     <button id="startBtn">Kamerayı Başlat</button>
-    <p class="hint" id="loadingMsg" style="display:none; color:#00ffcc;">Hızlı model yükleniyor...</p>
+    <p class="hint" id="loadingMsg" style="display:none; color:#00ffcc;">Model yükleniyor...</p>
   </div>
 
   <div class="camera-container">
@@ -205,6 +203,7 @@
       <div class="output-header">
         <span><span class="status-dot" id="statusDot"></span><span id="statusText">El bekleniyor</span></span>
         <div class="header-actions">
+          <button class="btn-mini" onclick="togglePinchMode()" id="pinchBtn">Pinch: Kapalı</button>
           <button class="btn-mini" onclick="toggleCamera()" id="camBtn">Ön/Arka</button>
           <button class="btn-mini" onclick="copyText()">Kopyala</button>
           <button class="btn-mini danger" onclick="clearText()">Temizle</button>
@@ -229,6 +228,7 @@
     const cursorEl = document.getElementById('cursor');
     const statusDot = document.getElementById('statusDot');
     const statusText = document.getElementById('statusText');
+    const pinchBtn = document.getElementById('pinchBtn');
     const videoEl = document.getElementById('inputVideo');
     const canvasEl = document.getElementById('outputCanvas');
     const ctx = canvasEl.getContext('2d');
@@ -237,19 +237,23 @@
     let keyElements = [];
     let currentKey = null;
     let hoverStartTime = 0;
-    const DWELL_TIME = 350; // 0.35 saniye (Çok daha hızlı)
+    const DWELL_TIME = 550; // Daha dengeli bekleme süresi (0.55 sn)
     let keyTriggered = false;
 
-    // Pinch (kıstırma) kontrolü
+    // Yumuşatma (Titreme önleyici)
+    let smoothX = null;
+    let smoothY = null;
+    const SMOOTH = 0.25; // Düşük değer = daha az titreme, daha yumuşak hareket
+
+    // Pinch (Kıstırma) kontrolü (Varsayılan KAPALI, yanlış basmayı önler)
+    let pinchModeEnabled = false;
     let isPinching = false;
     let lastPinchTime = 0;
 
-    // Kamera ayarları
-    let facingMode = 'environment'; // Varsayılan: Arka kamera
+    let facingMode = 'environment';
     let cameraInstance = null;
     let handsInstance = null;
 
-    // Klavye oluştur
     rows.forEach(row => {
       const rowDiv = document.createElement('div');
       rowDiv.className = 'row';
@@ -265,6 +269,12 @@
       });
       keyboardEl.appendChild(rowDiv);
     });
+
+    function togglePinchMode() {
+      pinchModeEnabled = !pinchModeEnabled;
+      pinchBtn.textContent = pinchModeEnabled ? 'Pinch: Açık' : 'Pinch: Kapalı';
+      pinchBtn.classList.toggle('active', pinchModeEnabled);
+    }
 
     function clearText() {
       text = '';
@@ -283,7 +293,7 @@
       const k = el.dataset.key;
       if (navigator.vibrate) navigator.vibrate(25);
       el.classList.add('pressed');
-      setTimeout(() => el.classList.remove('pressed'), 120);
+      setTimeout(() => el.classList.remove('pressed'), 140);
 
       if (k === '⌫') {
         text = text.slice(0, -1);
@@ -313,33 +323,53 @@
       ctx.save();
       ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
       if (facingMode === 'user') {
-        // Ön kamera ise ayna görüntüsü
         ctx.translate(canvasEl.width, 0);
         ctx.scale(-1, 1);
       }
       ctx.drawImage(results.image, 0, 0, canvasEl.width, canvasEl.height);
-      ctx.restore();
 
       if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
         statusDot.classList.add('active');
         const landmarks = results.multiHandLandmarks[0];
+
+        // Tüm eklem noktalarını küçük beyaz nokta olarak çiz (neyi gördüğünü görmek için)
+        landmarks.forEach((lm, idx) => {
+          const lx = lm.x * canvasEl.width;
+          const ly = lm.y * canvasEl.height;
+          ctx.beginPath();
+          ctx.arc(lx, ly, idx === 8 ? 8 : 3, 0, 2 * Math.PI);
+          ctx.fillStyle = idx === 8 ? '#00ffcc' : 'rgba(255,255,255,0.5)';
+          ctx.fill();
+        });
+        ctx.restore();
+
         const indexTip = landmarks[8];  // İşaret parmağı ucu
         const thumbTip = landmarks[4];  // Başparmak ucu
 
-        // Arka kamerada X ekseni normal, ön kamerada ters
-        const x = (facingMode === 'user' ? (1 - indexTip.x) : indexTip.x) * window.innerWidth;
-        const y = indexTip.y * window.innerHeight;
+        const rawX = (facingMode === 'user' ? (1 - indexTip.x) : indexTip.x) * window.innerWidth;
+        const rawY = indexTip.y * window.innerHeight;
 
-        // Başparmak ve işaret parmağı arasındaki mesafe (Pinch algılama)
+        // Yumuşatma (Smoothing) uygula
+        if (smoothX === null) {
+          smoothX = rawX;
+          smoothY = rawY;
+        } else {
+          smoothX = smoothX + (rawX - smoothX) * SMOOTH;
+          smoothY = smoothY + (rawY - smoothY) * SMOOTH;
+        }
+
+        const x = smoothX;
+        const y = smoothY;
+
+        // Pinch algılama (Sadece açıksa çalışır)
         const dist = Math.hypot(indexTip.x - thumbTip.x, indexTip.y - thumbTip.y);
-        const nowPinch = dist < 0.055; // Kıstırma eşiği
+        const nowPinch = pinchModeEnabled && dist < 0.04; // Daha sıkı eşik
 
         cursorEl.style.display = 'block';
         cursorEl.style.left = `${x}px`;
         cursorEl.style.top = `${y}px`;
         cursorEl.classList.toggle('pinch', nowPinch);
-
-        statusText.textContent = nowPinch ? 'Tıklandı!' : 'El algılandı';
+        statusText.textContent = nowPinch ? 'Tıklandı!' : 'İşaret parmağı aktif';
 
         let hoveredEl = null;
         for (const el of keyElements) {
@@ -351,15 +381,13 @@
         }
 
         if (hoveredEl) {
-          // 1) Pinch ile anında basma
-          if (nowPinch && !isPinching && (Date.now() - lastPinchTime > 250)) {
+          if (pinchModeEnabled && nowPinch && !isPinching && (Date.now() - lastPinchTime > 400)) {
             pressKey(hoveredEl);
             lastPinchTime = Date.now();
             keyTriggered = true;
             hoveredEl.style.setProperty('--progress', '0%');
           }
 
-          // 2) Bekleyerek (Dwell) hızlı yazma
           if (hoveredEl !== currentKey) {
             resetKeys();
             currentKey = hoveredEl;
@@ -384,9 +412,12 @@
         }
         isPinching = nowPinch;
       } else {
+        ctx.restore();
         statusDot.classList.remove('active');
         statusText.textContent = 'El bekleniyor';
         cursorEl.style.display = 'none';
+        smoothX = null;
+        smoothY = null;
         resetKeys();
         currentKey = null;
         isPinching = false;
@@ -402,7 +433,7 @@
           await handsInstance.send({ image: videoEl });
         },
         facingMode: facingMode,
-        width: 480,  // Daha düşük çözünürlük = çok daha hızlı FPS
+        width: 480,
         height: 360
       });
       await cameraInstance.start();
@@ -424,9 +455,9 @@
 
       handsInstance.setOptions({
         maxNumHands: 1,
-        modelComplexity: 0, // 0 = Lite model (Android'de en hızlı tepki)
-        minDetectionConfidence: 0.5,
-        minTrackingConfidence: 0.5
+        modelComplexity: 1, // 1 = Daha doğru parmak ayrımı (0 bazen parmakları karıştırır)
+        minDetectionConfidence: 0.7, // Yanlış algılamayı keser
+        minTrackingConfidence: 0.7
       });
 
       handsInstance.onResults(onResults);
