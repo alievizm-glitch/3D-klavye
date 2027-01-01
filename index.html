@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hızlı Kamera Klavye</title>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background: #0a0a0f;
+      color: #fff;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .camera-container {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+    }
+    video { display: none; }
+    canvas {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+    }
+
+    /* Üst Metin Ekranı */
+    .output-box {
+      position: absolute;
+      top: 14px; left: 12px; right: 12px;
+      background: rgba(12, 12, 20, 0.8);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(0, 255, 204, 0.25);
+      border-radius: 14px;
+      padding: 12px 14px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .output-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #a0a0b5;
+    }
+    .header-actions {
+      display: flex;
+      gap: 10px;
+    }
+    .btn-mini {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .btn-mini.danger { color: #ff6666; border-color: rgba(255, 102, 102, 0.3); }
+    #typedText {
+      font-size: 20px;
+      min-height: 28px;
+      word-wrap: break-word;
+      color: #00ffcc;
+      font-weight: 600;
+    }
+    .status-dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #ff4444;
+      margin-right: 6px;
+    }
+    .status-dot.active { background: #00ffcc; box-shadow: 0 0 8px #00ffcc; }
+
+    /* Sanal Klavye */
+    .keyboard {
+      position: absolute;
+      bottom: 18px; left: 6px; right: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 10;
+    }
+    .row {
+      display: flex;
+      justify-content: center;
+      gap: 4px;
+    }
+    .key {
+      flex: 1;
+      height: 48px;
+      background: rgba(15, 15, 28, 0.65);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.08s, border-color 0.08s;
+    }
+    .key.wide { flex: 1.8; font-size: 13px; }
+    .key.space { flex: 3.5; font-size: 13px; }
+    .key.hovered {
+      border-color: #00ffcc;
+      background: rgba(0, 255, 204, 0.25);
+      transform: scale(1.05);
+    }
+    .key.pressed {
+      background: #00ffcc;
+      color: #0a0a0f;
+      transform: scale(0.95);
+    }
+    .key::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0;
+      height: 4px;
+      width: var(--progress, 0%);
+      background: #00ffcc;
+    }
+
+    /* Parmak İmleci */
+    #cursor {
+      position: absolute;
+      width: 24px; height: 24px;
+      border-radius: 50%;
+      border: 3px solid #00ffcc;
+      background: rgba(0, 255, 204, 0.25);
+      box-shadow: 0 0 12px #00ffcc;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 20;
+      display: none;
+      transition: width 0.08s, height 0.08s, background 0.08s;
+    }
+    #cursor.pinch {
+      width: 14px; height: 14px;
+      background: #ff0077;
+      border-color: #fff;
+      box-shadow: 0 0 16px #ff0077;
+    }
+
+    /* Başlatma Ekranı */
+    #overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 10, 15, 0.94);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      text-align: center;
+      padding: 24px;
+      gap: 14px;
+    }
+    #startBtn {
+      background: #00ffcc;
+      color: #0a0a0f;
+      border: none;
+      padding: 14px 32px;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .hint { font-size: 13px; color: #bbb; max-width: 320px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+
+  <div id="overlay">
+    <h2>Hızlı Kamera Klavye</h2>
+    <p class="hint">
+      <b>Arka Kamera (Environment)</b> aktif.<br><br>
+      • <b>Anında Yazma:</b> İşaret parmağınla başparmağını birbirine dokundur (Pinch).<br>
+      • <b>Otomatik Yazma:</b> Tuşun üzerinde sadece <b>0.35 sn</b> bekle.
+    </p>
+    <button id="startBtn">Kamerayı Başlat</button>
+    <p class="hint" id="loadingMsg" style="display:none; color:#00ffcc;">Hızlı model yükleniyor...</p>
+  </div>
+
+  <div class="camera-container">
+    <video id="inputVideo" playsinline></video>
+    <canvas id="outputCanvas"></canvas>
+    <div id="cursor"></div>
+
+    <div class="output-box">
+      <div class="output-header">
+        <span><span class="status-dot" id="statusDot"></span><span id="statusText">El bekleniyor</span></span>
+        <div class="header-actions">
+          <button class="btn-mini" onclick="toggleCamera()" id="camBtn">Ön/Arka</button>
+          <button class="btn-mini" onclick="copyText()">Kopyala</button>
+          <button class="btn-mini danger" onclick="clearText()">Temizle</button>
+        </div>
+      </div>
+      <div id="typedText"></div>
+    </div>
+
+    <div class="keyboard" id="keyboard"></div>
+  </div>
+
+  <script>
+    const rows = [
+      ['Q','W','E','R','T','Y','U','I','O','P'],
+      ['A','S','D','F','G','H','J','K','L'],
+      ['Z','X','C','V','B','N','M','⌫'],
+      ['BOŞLUK', '↵']
+    ];
+
+    const keyboardEl = document.getElementById('keyboard');
+    const typedTextEl = document.getElementById('typedText');
+    const cursorEl = document.getElementById('cursor');
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const videoEl = document.getElementById('inputVideo');
+    const canvasEl = document.getElementById('outputCanvas');
+    const ctx = canvasEl.getContext('2d');
+
+    let text = '';
+    let keyElements = [];
+    let currentKey = null;
+    let hoverStartTime = 0;
+    const DWELL_TIME = 350; // 0.35 saniye (Çok daha hızlı)
+    let keyTriggered = false;
+
+    // Pinch (kıstırma) kontrolü
+    let isPinching = false;
+    let lastPinchTime = 0;
+
+    // Kamera ayarları
+    let facingMode = 'environment'; // Varsayılan: Arka kamera
+    let cameraInstance = null;
+    let handsInstance = null;
+
+    // Klavye oluştur
+    rows.forEach(row => {
+      const rowDiv = document.createElement('div');
+      rowDiv.className = 'row';
+      row.forEach(label => {
+        const keyDiv = document.createElement('div');
+        keyDiv.className = 'key';
+        if (label === 'BOŞLUK') keyDiv.classList.add('space');
+        if (label === '⌫' || label === '↵') keyDiv.classList.add('wide');
+        keyDiv.textContent = label;
+        keyDiv.dataset.key = label;
+        rowDiv.appendChild(keyDiv);
+        keyElements.push(keyDiv);
+      });
+      keyboardEl.appendChild(rowDiv);
+    });
+
+    function clearText() {
+      text = '';
+      typedTextEl.textContent = '';
+    }
+
+    function copyText() {
+      if (!text) return;
+      navigator.clipboard.writeText(text).then(() => {
+        statusText.textContent = 'Kopyalandı!';
+        setTimeout(() => statusText.textContent = 'El algılandı', 1200);
+      });
+    }
+
+    function pressKey(el) {
+      const k = el.dataset.key;
+      if (navigator.vibrate) navigator.vibrate(25);
+      el.classList.add('pressed');
+      setTimeout(() => el.classList.remove('pressed'), 120);
+
+      if (k === '⌫') {
+        text = text.slice(0, -1);
+      } else if (k === 'BOŞLUK') {
+        text += ' ';
+      } else if (k === '↵') {
+        text += '\n';
+      } else {
+        text += k;
+      }
+      typedTextEl.textContent = text;
+    }
+
+    function resetKeys() {
+      keyElements.forEach(el => {
+        el.classList.remove('hovered');
+        el.style.setProperty('--progress', '0%');
+      });
+    }
+
+    function onResults(results) {
+      if (canvasEl.width !== canvasEl.clientWidth || canvasEl.height !== canvasEl.clientHeight) {
+        canvasEl.width = canvasEl.clientWidth;
+        canvasEl.height = canvasEl.clientHeight;
+      }
+
+      ctx.save();
+      ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+      if (facingMode === 'user') {
+        // Ön kamera ise ayna görüntüsü
+        ctx.translate(canvasEl.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(results.image, 0, 0, canvasEl.width, canvasEl.height);
+      ctx.restore();
+
+      if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+        statusDot.classList.add('active');
+        const landmarks = results.multiHandLandmarks[0];
+        const indexTip = landmarks[8];  // İşaret parmağı ucu
+        const thumbTip = landmarks[4];  // Başparmak ucu
+
+        // Arka kamerada X ekseni normal, ön kamerada ters
+        const x = (facingMode === 'user' ? (1 - indexTip.x) : indexTip.x) * window.innerWidth;
+        const y = indexTip.y * window.innerHeight;
+
+        // Başparmak ve işaret parmağı arasındaki mesafe (Pinch algılama)
+        const dist = Math.hypot(indexTip.x - thumbTip.x, indexTip.y - thumbTip.y);
+        const nowPinch = dist < 0.055; // Kıstırma eşiği
+
+        cursorEl.style.display = 'block';
+        cursorEl.style.left = `${x}px`;
+        cursorEl.style.top = `${y}px`;
+        cursorEl.classList.toggle('pinch', nowPinch);
+
+        statusText.textContent = nowPinch ? 'Tıklandı!' : 'El algılandı';
+
+        let hoveredEl = null;
+        for (const el of keyElements) {
+          const rect = el.getBoundingClientRect();
+          if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+            hoveredEl = el;
+            break;
+          }
+        }
+
+        if (hoveredEl) {
+          // 1) Pinch ile anında basma
+          if (nowPinch && !isPinching && (Date.now() - lastPinchTime > 250)) {
+            pressKey(hoveredEl);
+            lastPinchTime = Date.now();
+            keyTriggered = true;
+            hoveredEl.style.setProperty('--progress', '0%');
+          }
+
+          // 2) Bekleyerek (Dwell) hızlı yazma
+          if (hoveredEl !== currentKey) {
+            resetKeys();
+            currentKey = hoveredEl;
+            hoverStartTime = Date.now();
+            keyTriggered = false;
+            hoveredEl.classList.add('hovered');
+          } else if (!keyTriggered && !nowPinch) {
+            const elapsed = Date.now() - hoverStartTime;
+            const progress = Math.min(100, (elapsed / DWELL_TIME) * 100);
+            hoveredEl.style.setProperty('--progress', `${progress}%`);
+
+            if (elapsed >= DWELL_TIME) {
+              pressKey(hoveredEl);
+              keyTriggered = true;
+              hoveredEl.style.setProperty('--progress', '0%');
+            }
+          }
+        } else {
+          resetKeys();
+          currentKey = null;
+          keyTriggered = false;
+        }
+        isPinching = nowPinch;
+      } else {
+        statusDot.classList.remove('active');
+        statusText.textContent = 'El bekleniyor';
+        cursorEl.style.display = 'none';
+        resetKeys();
+        currentKey = null;
+        isPinching = false;
+      }
+    }
+
+    async function startCamera() {
+      if (cameraInstance) {
+        await cameraInstance.stop();
+      }
+      cameraInstance = new Camera(videoEl, {
+        onFrame: async () => {
+          await handsInstance.send({ image: videoEl });
+        },
+        facingMode: facingMode,
+        width: 480,  // Daha düşük çözünürlük = çok daha hızlı FPS
+        height: 360
+      });
+      await cameraInstance.start();
+    }
+
+    async function toggleCamera() {
+      facingMode = facingMode === 'environment' ? 'user' : 'environment';
+      statusText.textContent = 'Kamera değiştiriliyor...';
+      await startCamera();
+    }
+
+    document.getElementById('startBtn').addEventListener('click', async () => {
+      document.getElementById('loadingMsg').style.display = 'block';
+      document.getElementById('startBtn').style.display = 'none';
+
+      handsInstance = new Hands({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+      });
+
+      handsInstance.setOptions({
+        maxNumHands: 1,
+        modelComplexity: 0, // 0 = Lite model (Android'de en hızlı tepki)
+        minDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.5
+      });
+
+      handsInstance.onResults(onResults);
+
+      try {
+        await startCamera();
+        document.getElementById('overlay').style.display = 'none';
+      } catch (err) {
+        alert('Kamera başlatılamadı. HTTPS üzerinden açtığından ve izin verdiğinden emin ol.');
+      }
+    });
+  </script>
+</body>
+</html>
